@@ -1,0 +1,108 @@
+version: '1'
+kind: miner
+slug: sw08-sourcify-contract-verify
+protocol: generic
+name: Sourcify V2 Deterministic Smart Contract Source Verification
+description: 'Deterministic bytecode-to-source verification status for EVM stablecoin, bridge, and DeFi smart contracts via Sourcify V2 public API (no key): exact match/partial match, creationMatch, runtimeMatch, and verifiedAt timestamp.'
+base_url: https://sourcify.dev
+auth:
+  type: none
+docs:
+  website: https://sourcify.dev
+  documentation: https://docs.sourcify.dev/docs/api/v2/
+  repository: https://github.com/SmartWorker08/telegraph-mission02-stablecoin-miners
+endpoints:
+- path: /contract
+  external_path: /server/v2/contract/{chainId}/{address}
+  method: GET
+  description: Check deterministic source-code and bytecode verification of an EVM smart contract on Sourcify V2. Pass chainId (e.g. 1, 8453, 42161, 10, 137) and 0x contract address in the path. Returns matchId, match ("exact_match" or "match"), creationMatch, runtimeMatch, verifiedAt, chainId, and address (or HTTP 404 if unverified). State verification status, match strength, and verifiedAt verbatim.
+  intents:
+  - SMART_CONTRACT_AUDIT_GENERAL
+  - SECURITY_REVIEW_GENERAL
+  params:
+    path:
+      required:
+      - name: chainId
+        type: string
+        intents:
+        - '*'
+        description: Numeric EVM chain ID (e.g. 1 for Ethereum, 8453 for Base, 42161 for Arbitrum).
+      - name: address
+        type: string
+        intents:
+        - '*'
+        description: 42-character 0x EVM smart contract address.
+intent_mapping:
+  SMART_CONTRACT_AUDIT_GENERAL:
+    endpoint: /contract
+    input:
+      chainId:
+        from: question
+        how: Extract the numeric EVM chain ID; default to 1 (Ethereum mainnet) if unspecified.
+      address:
+        from: question
+        how: Extract the 0x EVM smart contract address.
+    output:
+      answer:
+        path: match
+        how: Report match, creationMatch, runtimeMatch, matchId, verifiedAt, chainId, and address verbatim; note if contract is unverified.
+      source_count:
+        path: matchId
+        how: Number of Sourcify verification records returned (1).
+      sources:
+        path: address
+        how: Cite https://sourcify.dev/server/v2/contract/{chainId}/{address} as the deterministic verification proof.
+      brief:
+        path: match
+        how: One plain sentence of at most 80 characters stating Sourcify match status and verifiedAt date.
+  SECURITY_REVIEW_GENERAL:
+    endpoint: /contract
+    input:
+      chainId:
+        from: question
+        how: Extract numeric EVM chain ID; default to 1 if unspecified.
+      address:
+        from: question
+        how: Extract the 0x smart contract address.
+    output:
+      answer:
+        path: match
+        how: State whether runtime and creation bytecode match published verified source code on Sourcify V2 along with verifiedAt timestamp.
+      source_count:
+        path: matchId
+        how: Number of Sourcify verification records returned (1).
+      sources:
+        path: address
+        how: Cite https://sourcify.dev/server/v2/contract/{chainId}/{address}.
+      brief:
+        path: runtimeMatch
+        how: One plain sentence of at most 80 characters stating runtime bytecode verification status.
+input_schema:
+  type: object
+  required:
+  - chainId
+  - address
+  properties:
+    chainId:
+      type: string
+    address:
+      type: string
+output_schema:
+  type: object
+  properties:
+    answer:
+      type: string
+semantics:
+  supported_intents:
+  - SMART_CONTRACT_AUDIT_GENERAL
+  - SECURITY_REVIEW_GENERAL
+limitations:
+- code: RATE_LIMIT
+  message: Keep under 2 requests per second to the public Sourcify V2 verification API.
+  property: rate
+  value_num: 2
+  window_seconds: 1
+cache_ttl_sec: 3600
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

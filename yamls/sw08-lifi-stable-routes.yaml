@@ -1,0 +1,148 @@
+version: '1'
+kind: miner
+slug: sw08-lifi-stable-routes
+protocol: generic
+name: LI.FI Cross-Chain Stablecoin Payment Routes & Token Verification
+description: 'Live cross-chain stablecoin payment routing, bridge fee comparison, and Hypernative token verification via LI.FI public API (no key): compare output amounts, bridge tool, execution duration, gas/protocol fees, and verified stablecoin metadata across Ethereum, Base, Arbitrum, Optimism, and Polygon.'
+base_url: https://li.quest
+auth:
+  type: none
+docs:
+  website: https://li.fi
+  documentation: https://docs.li.fi/li.fi-api/li.fi-api
+  repository: https://github.com/SmartWorker08/telegraph-mission02-stablecoin-miners
+endpoints:
+- path: /token
+  external_path: /v1/token
+  method: GET
+  description: Verify a stablecoin or token on a specific EVM chain using LI.FI and Hypernative verification metadata. Pass chain (numeric chainId e.g. 1, 8453, 42161, 10, 137) and token (symbol like USDC or contract address). Returns address, chainId, symbol, decimals, priceUSD, marketCapUSD, volumeUSD24H, and verificationStatus. Report exact returned fields without inventing figures.
+  intents:
+  - CROSS_CHAIN_STATE_VERIFY_GENERAL
+  - LIQUIDITY_DEPTH_VERIFY_GENERAL
+  params:
+    query:
+      required:
+      - name: chain
+        type: string
+        intents:
+        - '*'
+        description: EVM chain ID (e.g. 1 for Ethereum, 8453 for Base, 42161 for Arbitrum, 10 for Optimism, 137 for Polygon).
+      - name: token
+        type: string
+        intents:
+        - '*'
+        description: Token symbol (e.g. USDC, USDT, EURC) or 0x contract address on that chain.
+- path: /quote
+  external_path: /v1/quote
+  method: GET
+  description: Compute a live executable cross-chain stablecoin payment route and fee quote between two EVM chains. Pass fromChain, toChain (chain IDs), fromToken, toToken (0x token contract addresses), fromAmount (integer base units, e.g. 100000000 for 100 USDC), and fromAddress (valid 0x sender address). Returns tool, toolDetails.name, estimate.toAmount, estimate.toAmountUSD, estimate.feeCosts[], estimate.gasCosts[], and estimate.executionDuration (seconds). Answer with exact bridge tool, net received amount, fee breakdown, and ETA.
+  intents:
+  - CROSS_CHAIN_STATE_VERIFY_GENERAL
+  - LIQUIDITY_DEPTH_VERIFY_GENERAL
+  params:
+    query:
+      required:
+      - name: fromChain
+        type: string
+        intents:
+        - '*'
+        description: Source EVM chain ID (e.g. 8453 for Base, 1 for Ethereum).
+      - name: toChain
+        type: string
+        intents:
+        - '*'
+        description: Destination EVM chain ID (e.g. 42161 for Arbitrum, 10 for Optimism).
+      - name: fromToken
+        type: string
+        intents:
+        - '*'
+        description: Source stablecoin 0x contract address on fromChain.
+      - name: toToken
+        type: string
+        intents:
+        - '*'
+        description: Destination stablecoin 0x contract address on toChain.
+      - name: fromAmount
+        type: string
+        intents:
+        - '*'
+        description: Transfer amount in smallest integer token units (e.g. 100000000 for 100 USDC with 6 decimals).
+      - name: fromAddress
+        type: string
+        intents:
+        - '*'
+        description: Valid 0x sender address used for route simulation.
+intent_mapping:
+  CROSS_CHAIN_STATE_VERIFY_GENERAL:
+    endpoint: /token
+    input:
+      chain:
+        from: question
+        how: Extract the EVM chain ID (1=Ethereum, 8453=Base, 42161=Arbitrum, 10=Optimism, 137=Polygon).
+      token:
+        from: question
+        how: Extract the stablecoin symbol (e.g. USDC, USDT) or 0x contract address.
+    output:
+      answer:
+        path: address
+        how: State contract address, chainId, symbol, decimals, priceUSD, volumeUSD24H, and verificationStatus exactly as returned.
+      source_count:
+        path: address
+        how: Number of token records returned (1).
+      sources:
+        path: address
+        how: Cite https://li.quest/v1/token as the live cross-chain verification source.
+      brief:
+        path: verificationStatus
+        how: One plain sentence of at most 80 characters stating chain, contract address, priceUSD, and verification status.
+  LIQUIDITY_DEPTH_VERIFY_GENERAL:
+    endpoint: /token
+    input:
+      chain:
+        from: question
+        how: Extract the EVM chain ID (1=Ethereum, 8453=Base, 42161=Arbitrum, 10=Optimism, 137=Polygon).
+      token:
+        from: question
+        how: Extract the stablecoin symbol or 0x contract address.
+    output:
+      answer:
+        path: volumeUSD24H
+        how: Report priceUSD, marketCapUSD, volumeUSD24H, and verificationStatus for the token on the requested chain.
+      source_count:
+        path: address
+        how: Number of token records returned (1).
+      sources:
+        path: address
+        how: Cite https://li.quest/v1/token as the live market liquidity metadata source.
+      brief:
+        path: priceUSD
+        how: One plain sentence of at most 80 characters reporting token priceUSD and 24h volumeUSD24H.
+input_schema:
+  type: object
+  required:
+  - chain
+  - token
+  properties:
+    chain:
+      type: string
+    token:
+      type: string
+output_schema:
+  type: object
+  properties:
+    answer:
+      type: string
+semantics:
+  supported_intents:
+  - CROSS_CHAIN_STATE_VERIFY_GENERAL
+  - LIQUIDITY_DEPTH_VERIFY_GENERAL
+limitations:
+- code: RATE_LIMIT
+  message: Keep under 1 request per second to the public keyless LI.FI API.
+  property: rate
+  value_num: 1
+  window_seconds: 1
+cache_ttl_sec: 120
+rate_limit_per_sec: 1
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

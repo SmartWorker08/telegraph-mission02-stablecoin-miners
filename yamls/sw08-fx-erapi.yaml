@@ -1,0 +1,90 @@
+version: '1'
+kind: miner
+slug: sw08-fx-erapi
+protocol: generic
+name: Open ExchangeRate-API Live USD FX Settlement Feed
+description: 'Independent no-key USD spot foreign-exchange reference rates from open.er-api.com for Mission 02 stablecoin FX settlement (EUR, CAD, SEK): exact daily UTC timestamped spot conversion rates.'
+base_url: https://open.er-api.com
+auth:
+  type: none
+docs:
+  website: https://www.exchangerate-api.com
+  documentation: https://www.exchangerate-api.com/docs/free
+  repository: https://github.com/SmartWorker08/telegraph-mission02-stablecoin-miners
+endpoints:
+- path: /latest-usd
+  external_path: /v6/latest/USD
+  method: GET
+  description: Fetch the latest USD base spot foreign-exchange rates from ExchangeRate-API open feed. Takes no parameters. Returns result ("success"), time_last_update_utc, base_code ("USD"), and rates object containing numeric rates.EUR, rates.CAD, and rates.SEK (units of target currency per 1 USD). Return the exact numeric spot rate for the requested currency without rounding.
+  intents:
+  - FX_NOW_EUR
+  - FX_NOW_CAD
+  - FX_NOW_SEK
+intent_mapping:
+  FX_NOW_EUR:
+    endpoint: /latest-usd
+    output:
+      rate:
+        path: rates.EUR
+        how: Exact numeric EUR per 1 USD spot rate from rates.EUR.
+      answer:
+        path: rates.EUR
+        how: State the exact USD to EUR exchange rate from rates.EUR and time_last_update_utc.
+      sources:
+        path: provider
+        how: Cite https://open.er-api.com/v6/latest/USD as the live FX rate source.
+      brief:
+        path: rates.EUR
+        how: One plain sentence of at most 80 characters stating 1 USD in EUR.
+  FX_NOW_CAD:
+    endpoint: /latest-usd
+    output:
+      rate:
+        path: rates.CAD
+        how: Exact numeric CAD per 1 USD spot rate from rates.CAD.
+      answer:
+        path: rates.CAD
+        how: State the exact USD to CAD exchange rate from rates.CAD and time_last_update_utc.
+      sources:
+        path: provider
+        how: Cite https://open.er-api.com/v6/latest/USD as the live FX rate source.
+      brief:
+        path: rates.CAD
+        how: One plain sentence of at most 80 characters stating 1 USD in CAD.
+  FX_NOW_SEK:
+    endpoint: /latest-usd
+    output:
+      rate:
+        path: rates.SEK
+        how: Exact numeric SEK per 1 USD spot rate from rates.SEK.
+      answer:
+        path: rates.SEK
+        how: State the exact USD to SEK exchange rate from rates.SEK and time_last_update_utc.
+      sources:
+        path: provider
+        how: Cite https://open.er-api.com/v6/latest/USD as the live FX rate source.
+      brief:
+        path: rates.SEK
+        how: One plain sentence of at most 80 characters stating 1 USD in SEK.
+output_schema:
+  type: object
+  properties:
+    rate:
+      type: number
+    answer:
+      type: string
+semantics:
+  supported_intents:
+  - FX_NOW_EUR
+  - FX_NOW_CAD
+  - FX_NOW_SEK
+limitations:
+- code: RATE_LIMIT
+  message: Keep under 1 request per second to open.er-api.com free open tier (updates once per 24h UTC).
+  property: rate
+  value_num: 1
+  window_seconds: 1
+cache_ttl_sec: 1800
+rate_limit_per_sec: 1
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

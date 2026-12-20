@@ -1,0 +1,134 @@
+version: '1'
+kind: miner
+slug: sw08-goplus-wallet-kyt
+protocol: generic
+name: GoPlus Wallet Sanctions & Counterparty KYT Risk Screening
+description: 'Real-time on-chain AML/KYT counterparty screening from GoPlus Security API (no key): checks 20 live risk flags including sanctioned, money_laundering, mixer, cybercrime, phishing_activities, stealing_attack, blacklist_doubt, financial_crime, darkweb_transactions, and honeypot_related_address.'
+base_url: https://api.gopluslabs.io
+auth:
+  type: none
+docs:
+  website: https://gopluslabs.io
+  documentation: https://docs.gopluslabs.io/reference/addresssecurityusingget
+  repository: https://github.com/SmartWorker08/telegraph-mission02-stablecoin-miners
+endpoints:
+- path: /address-security
+  external_path: /api/v1/address_security/{address}
+  method: GET
+  description: Screen an EVM wallet or contract address for sanctions, AML/KYT, mixer, phishing, and counterparty fraud risk. Pass the 0x address in the path and chain_id (e.g. 1 for Ethereum, 8453 for Base, 42161 for Arbitrum, 137 for Polygon, 56 for BSC) in query. Returns code, message, and result object with string flags ("0" or "1") for sanctioned, money_laundering, mixer, cybercrime, phishing_activities, stealing_attack, blacklist_doubt, financial_crime, darkweb_transactions, blackmail_activities, and honeypot_related_address. Report every triggered flag ("1") and data_source explicitly; if all flags are "0", state clearly that no GoPlus risk flags were triggered.
+  intents:
+  - SANCTIONS_SCREENING_MATCH_GENERAL
+  - TRANSACTION_RISK_GENERAL
+  - FRAUD_RISK_GENERAL
+  params:
+    path:
+      required:
+      - name: address
+        type: string
+        intents:
+        - '*'
+        description: 42-character 0x EVM wallet or contract address to screen.
+    query:
+      required:
+      - name: chain_id
+        type: string
+        intents:
+        - '*'
+        description: Numeric EVM chain ID (1=Ethereum, 8453=Base, 42161=Arbitrum, 10=Optimism, 137=Polygon, 56=BSC).
+intent_mapping:
+  SANCTIONS_SCREENING_MATCH_GENERAL:
+    endpoint: /address-security
+    input:
+      address:
+        from: question
+        how: Extract the 0x EVM address to screen.
+      chain_id:
+        from: question
+        how: Extract numeric chain ID; default to 1 (Ethereum mainnet) if unspecified.
+    output:
+      answer:
+        path: result
+        how: Report sanctioned, blacklist_doubt, money_laundering, mixer, financial_crime, and data_source flags exactly as returned.
+      source_count:
+        path: code
+        how: Number of screening records returned (1 when code is 1).
+      sources:
+        path: result
+        how: Cite https://api.gopluslabs.io/api/v1/address_security/ as the live screening source.
+      brief:
+        path: result.sanctioned
+        how: One plain sentence of at most 80 characters stating whether sanctioned or AML flags are 1 or 0.
+  TRANSACTION_RISK_GENERAL:
+    endpoint: /address-security
+    input:
+      address:
+        from: question
+        how: Extract the 0x counterparty address involved in the transaction.
+      chain_id:
+        from: question
+        how: Extract numeric chain ID; default to 1 if unspecified.
+    output:
+      answer:
+        path: result
+        how: Summarize all 20 GoPlus counterparty risk flags, highlighting any non-zero flags (sanctioned, phishing_activities, stealing_attack, mixer, honeypot_related_address).
+      source_count:
+        path: code
+        how: Number of screening records returned (1).
+      sources:
+        path: result
+        how: Cite https://api.gopluslabs.io/api/v1/address_security/ as the KYT source.
+      brief:
+        path: result.blacklist_doubt
+        how: One plain sentence of at most 80 characters stating overall counterparty risk status.
+  FRAUD_RISK_GENERAL:
+    endpoint: /address-security
+    input:
+      address:
+        from: question
+        how: Extract the 0x EVM address to evaluate for fraud risk.
+      chain_id:
+        from: question
+        how: Extract numeric chain ID; default to 1 if unspecified.
+    output:
+      answer:
+        path: result
+        how: Report phishing_activities, stealing_attack, fake_kyc, fake_token, blackmail_activities, cybercrime, and honeypot_related_address flags verbatim.
+      source_count:
+        path: code
+        how: Number of screening records returned (1).
+      sources:
+        path: result
+        how: Cite https://api.gopluslabs.io/api/v1/address_security/ as the fraud-risk source.
+      brief:
+        path: result.phishing_activities
+        how: One plain sentence of at most 80 characters stating whether fraud or phishing flags triggered.
+input_schema:
+  type: object
+  required:
+  - address
+  - chain_id
+  properties:
+    address:
+      type: string
+    chain_id:
+      type: string
+output_schema:
+  type: object
+  properties:
+    answer:
+      type: string
+semantics:
+  supported_intents:
+  - SANCTIONS_SCREENING_MATCH_GENERAL
+  - TRANSACTION_RISK_GENERAL
+  - FRAUD_RISK_GENERAL
+limitations:
+- code: RATE_LIMIT
+  message: Keep under 1 request per second to the public GoPlus Security API.
+  property: rate
+  value_num: 1
+  window_seconds: 1
+cache_ttl_sec: 300
+rate_limit_per_sec: 1
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

@@ -1,0 +1,55 @@
+version: '1'
+kind: miner
+slug: sw08-ethena-reserves
+protocol: generic
+name: Ethena USDe Live Collateral & Reserve Attestation
+description: 'Live Proof-of-Reserve collateral breakdown for Ethena USDe from app.ethena.fi (no key): totalBackingAssetsInUsd and per-asset/per-custodian USD allocations across Binance, Bybit, OKX, Deribit, Bitget, and Copper/Ceffu.'
+base_url: https://app.ethena.fi
+auth:
+  type: none
+docs:
+  website: https://app.ethena.fi
+  documentation: https://docs.ethena.fi
+  repository: https://github.com/SmartWorker08/telegraph-mission02-stablecoin-miners
+endpoints:
+- path: /collateral
+  external_path: /api/positions/current/collateral
+  method: GET
+  description: Fetch the latest live Ethena USDe backing collateral attestation snapshot. Takes no required query parameters. Returns totalBackingAssetsInUsd (number) and collateral[] array where each entry has asset (e.g. BTC, ETH, stETH, USDT, USDC), exchange/custodian name, timestamp (unix seconds), and usdAmount. Answer with totalBackingAssetsInUsd, the top non-zero asset and custodian allocations, and the snapshot timestamp exactly as returned; never estimate or extrapolate missing fields.
+  intents:
+  - ASSET_RESERVE_ATTESTATION_GENERAL
+intent_mapping:
+  ASSET_RESERVE_ATTESTATION_GENERAL:
+    endpoint: /collateral
+    output:
+      answer:
+        path: totalBackingAssetsInUsd
+        how: State totalBackingAssetsInUsd in USD, summarize the non-zero asset and custodian rows from collateral[], and report the snapshot timestamp.
+      source_count:
+        path: collateral
+        how: Number of collateral position entries returned in collateral[].
+      sources:
+        path: totalBackingAssetsInUsd
+        how: Cite https://app.ethena.fi/api/positions/current/collateral as the live reserve attestation source.
+      brief:
+        path: totalBackingAssetsInUsd
+        how: One plain sentence of at most 80 characters stating total Ethena USDe backing assets in USD.
+output_schema:
+  type: object
+  properties:
+    answer:
+      type: string
+      description: Total USDe backing assets in USD and top non-zero custodian/asset allocations.
+semantics:
+  supported_intents:
+  - ASSET_RESERVE_ATTESTATION_GENERAL
+limitations:
+- code: RATE_LIMIT
+  message: Keep under 1 request per second to the public Ethena collateral attestation endpoint.
+  property: rate
+  value_num: 1
+  window_seconds: 1
+cache_ttl_sec: 300
+rate_limit_per_sec: 1
+circuit_threshold: 5
+circuit_cooldown_seconds: 60

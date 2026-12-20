@@ -1,0 +1,94 @@
+version: '1'
+kind: miner
+slug: sw08-dexscreener-liquidity
+protocol: generic
+name: DexScreener Multi-DEX Stablecoin Liquidity & Wash-Volume Signals
+description: 'Live DEX pool liquidity depth, peg price, 24h volume, and buy/sell transaction imbalance for stablecoin and DeFi token contracts via DexScreener public API (no key).'
+base_url: https://api.dexscreener.com
+auth:
+  type: none
+docs:
+  website: https://dexscreener.com
+  documentation: https://docs.dexscreener.com/api/reference
+  repository: https://github.com/SmartWorker08/telegraph-mission02-stablecoin-miners
+endpoints:
+- path: /token-pairs
+  external_path: /latest/dex/tokens/{address}
+  method: GET
+  description: Fetch live DEX liquidity pools for a token contract address across chains. Pass the 0x (or Solana) token contract address in the path. Returns pairs[] where each pool includes chainId, dexId, pairAddress, baseToken.symbol, quoteToken.symbol, priceUsd, liquidity.usd, volume.h24, txns.h24.buys, txns.h24.sells, and url. Answer with the top pools ranked by liquidity.usd, exact peg priceUsd, 24h volume, and buy/sell ratio; never fabricate pool figures.
+  intents:
+  - LIQUIDITY_DEPTH_VERIFY_GENERAL
+  - WASH_TRADING_DETECTION_GENERAL
+  params:
+    path:
+      required:
+      - name: address
+        type: string
+        intents:
+        - '*'
+        description: Token contract address (e.g. 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913 for Base USDC).
+intent_mapping:
+  LIQUIDITY_DEPTH_VERIFY_GENERAL:
+    endpoint: /token-pairs
+    input:
+      address:
+        from: question
+        how: Extract the token contract address whose DEX liquidity depth is being checked.
+    output:
+      answer:
+        path: pairs
+        how: Report the top pools by liquidity.usd with chainId, dexId, pair symbol, priceUsd, liquidity.usd, and volume.h24.
+      source_count:
+        path: pairs
+        how: Number of live DEX pairs returned in pairs[].
+      sources:
+        path: pairs
+        how: Cite each top pool url from pairs[].url (https://dexscreener.com/...).
+      brief:
+        path: pairs
+        how: One plain sentence of at most 80 characters summarizing top pool liquidity USD and peg priceUsd.
+  WASH_TRADING_DETECTION_GENERAL:
+    endpoint: /token-pairs
+    input:
+      address:
+        from: question
+        how: Extract the token contract address to inspect for volume-to-liquidity and buy/sell anomalies.
+    output:
+      answer:
+        path: pairs
+        how: Compare volume.h24 against liquidity.usd and txns.h24.buys vs txns.h24.sells across top pools in pairs[] to flag wash-trading indicators objectively.
+      source_count:
+        path: pairs
+        how: Number of live DEX pairs inspected.
+      sources:
+        path: pairs
+        how: Cite pool URLs from pairs[].url.
+      brief:
+        path: pairs
+        how: One plain sentence of at most 80 characters noting 24h volume-to-liquidity ratio and buy/sell balance.
+input_schema:
+  type: object
+  required:
+  - address
+  properties:
+    address:
+      type: string
+output_schema:
+  type: object
+  properties:
+    answer:
+      type: string
+semantics:
+  supported_intents:
+  - LIQUIDITY_DEPTH_VERIFY_GENERAL
+  - WASH_TRADING_DETECTION_GENERAL
+limitations:
+- code: RATE_LIMIT
+  message: Keep under 1 request per second to the public DexScreener API.
+  property: rate
+  value_num: 1
+  window_seconds: 1
+cache_ttl_sec: 60
+rate_limit_per_sec: 1
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
